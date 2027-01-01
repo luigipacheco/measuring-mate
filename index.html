@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Measuring Mate</title>
+<meta name="description" content="A real-size measuring mat for phones, large screens and projectors: rulers, circles, boxes, hexagons, angles and drawing at 1:1.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap">
+<style>
+/* --page is the mat's colour, set from MATS. The other tokens are the interface. */
+:root{color-scheme:light;--ink:#000;--on:#000;--lime:#d9ff00;--paper:#f4f4f1;--mute:#5f5f5f;--card:#fff;--field:#fff;--frame:#000;--ring:#000;--hover:#fff;--onhover:#000;--raise:none;--float:6px 6px 0 #000}
+/* Paper and Ink: the two themes of the Animaquina web IDE (sandbox/core/tokens.css) */
+:root[data-mat=paper]{--mute:#6e6e6e;--raise:3px 3px 0 rgb(0 0 0/.14);--float:4px 4px 0 #000;--hover:#000;--onhover:#fff}
+:root[data-mat=ink]{color-scheme:dark;--ink:#e8e8e8;--paper:#09090a;--mute:#8f8f96;--card:#141417;--field:#1e1e23;--frame:#303037;--ring:#d9ff00;--hover:#29292f;--onhover:#fff;--raise:0 6px 16px rgb(0 0 0/.6),inset 0 1px 0 rgb(255 255 255/.07);--float:0 18px 44px rgb(0 0 0/.8)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--page,#0b5345)}
+body{color:var(--ink);font:16px/1.45 'Space Mono',ui-monospace,monospace;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button,input,select{font:inherit;color:inherit;border-radius:0}
+button{background:var(--field);border:2px solid var(--frame);min-height:44px;padding:0 12px;font-weight:700;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--lime);outline-offset:0;box-shadow:0 0 0 5px var(--ring)}
+button:disabled{color:#8a8a8a}
+@media(hover:hover){button:hover:enabled{background:var(--hover);color:var(--onhover)}}
+button[aria-pressed=true],button.go,#phone.bad,.f.on button{background:var(--lime)!important;color:var(--on)!important}
+#top button,#back,#unlock{box-shadow:var(--raise)}
+svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}
+[hidden]{display:none!important}
+#top{position:fixed;inset:8px 8px auto;display:flex;gap:6px}
+#top button{flex:none;min-width:44px;padding:0 9px}
+#phone{flex:0 1 auto!important;margin-right:auto;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dock{position:fixed;inset:auto 0 0;background:var(--card);border-top:2px solid var(--frame);max-width:620px;margin:auto}
+@media(min-width:620px){#dock{border:2px solid var(--frame);bottom:12px}}
+#tools{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+#tools button{border:0;border-right:2px solid var(--frame);min-height:60px;padding:6px 0;font-size:13px;letter-spacing:-.04em;display:grid;justify-items:center;align-content:center;gap:2px}
+#tools button:last-child{border-right:0}
+#insp{border-bottom:2px solid var(--frame);display:flex;gap:6px;padding:8px;align-items:center}
+#insp button{flex:none;min-width:44px;padding:0 8px}
+#fields{display:flex;gap:6px;flex:1}
+.f{display:flex;flex:1;border:2px solid var(--frame);height:44px;align-items:center}
+.f button{border:0!important;min-height:40px;min-width:34px!important;padding:0 4px!important;font-size:14px}
+.f input{border:0;width:100%;height:40px;padding:0 2px;font-weight:700;background:none;-webkit-user-select:text;user-select:text}
+#insp p{margin:0;flex:1;font-size:14px}
+#back{position:fixed;left:50%;top:64px;transform:translateX(-50%)}
+#lockui{position:fixed;inset:0;touch-action:none}
+#unlock{position:absolute;top:8px;right:8px;touch-action:none;background:linear-gradient(90deg,var(--lime) 50%,var(--field) 50%) 100% 0/200% 100%}
+#unlock.hold{background-position:0 0;color:var(--on);transition:background-position .7s linear}
+dialog{border:2px solid var(--frame);padding:0;background:var(--card);color:var(--ink);width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;box-shadow:var(--float);touch-action:pan-y;overscroll-behavior:contain}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog>div{padding:16px}
+h1,h2{font:400 26px/1.05 'Archivo Black',Impact,sans-serif;text-transform:uppercase;margin:0 0 10px;text-wrap:balance}h1:focus{outline:0}
+h2{font-size:16px;margin:20px 0 8px}
+p{margin:0 0 12px}
+.small{font-size:14px;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.seg{display:flex}#mats{flex-wrap:wrap}#mats button{flex:1 1 30%;margin:0 -2px -2px 0;border-left:2px solid var(--frame)!important}.seg button{flex:1;padding:0 4px}.seg button+button{border-left:0}
+#q,#diag{width:100%;height:48px;border:2px solid var(--frame);padding:0 12px;background:var(--card);user-select:text;-webkit-user-select:text}
+#list{border:2px solid var(--frame);border-top:0;height:min(280px,38vh);overflow:auto;touch-action:pan-y}
+#list button{display:flex;justify-content:space-between;gap:8px;width:100%;border:0;border-bottom:1px solid var(--frame);text-align:left;align-items:center;font-weight:400}
+#list button span{color:var(--mute);font-size:13px;flex:none}
+#list button[aria-pressed=true]{font-weight:700}#list button[aria-pressed=true] span{color:var(--on)}
+#list p{padding:12px;margin:0}
+#card,#proj{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;box-shadow:none;background:var(--paper);overflow:hidden;touch-action:none}
+#proj{overflow:auto}#card>div,#proj>div{padding:0;height:100%;position:relative}
+#bar{position:absolute;left:10%;width:80%;top:12%;height:40px;background:var(--lime);border:solid var(--on);border-width:0 2px}
+#pform{position:absolute;left:50%;top:calc(12% + 72px);transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--card);border:2px solid var(--frame);padding:16px}
+#plen,#pu{height:48px;border:2px solid var(--frame);background:var(--field);padding:0 12px;user-select:text;-webkit-user-select:text}#pu{flex:none}
+#cardbox{position:absolute;top:0;left:50%;transform:translateX(-50%);height:100%;background:var(--lime);border:solid var(--on);border-width:0 1px}
+#cardtxt{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(330px,calc(100% - 24px));background:var(--card);border:2px solid var(--frame);padding:12px}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink);touch-action:none;margin:0}
+@media(prefers-reduced-motion:reduce){#unlock.hold{transition-timing-function:steps(4)}}
+</style></head><body>
+<canvas id="c" aria-label="Measuring Mate: real-size measuring mat"></canvas>
+<div id="top">
+ <button id="phone">Choose phone</button>
+ <button id="unit" aria-label="Change units">mm</button>
+ <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/></svg></button>
+ <button id="lock" aria-label="Lock the screen"><svg viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+</div>
+<button id="back" class="go" hidden>Back to my shapes</button>
+<div id="dock">
+ <div id="insp" hidden></div>
+ <div id="tools" role="toolbar" aria-label="Add to the mat"></div>
+</div>
+<div id="lockui" hidden><button id="unlock">Hold to unlock</button></div>
+
+<dialog id="setup" aria-labelledby="st"><div>
+ <h1 id="st">Which phone is this?</h1>
+ <p>The mat uses your screen’s real width, so 1 cm here is 1 cm on your desk.</p>
+ <div id="guess" hidden><button id="useguess" class="go" style="width:100%;margin-bottom:12px"></button></div>
+ <label for="q" class="small">Find your phone</label>
+ <input id="q" type="search" placeholder="Galaxy S25, Pixel 9…" autocomplete="off">
+ <div id="list"></div>
+ <h2>Not in the list?</h2>
+ <div class="row"><input id="diag" inputmode="decimal" placeholder="e.g. 6.7" aria-label="Screen diagonal in inches"><button id="usediag" style="flex:none">Use inches</button></div>
+ <p class="small" id="diagmsg" style="margin-top:6px">The diagonal size from the box or the maker’s site.</p>
+ <h2>Big screen or projector?</h2>
+ <button id="toproj" style="width:100%">Measure it with a tape</button>
+ <div id="more">
+ <h2>Check it</h2>
+ <button id="tocard" style="width:100%">Check with a bank card</button>
+ <h2>Mat</h2>
+ <div class="seg" id="mats"></div>
+ <h2>Steps</h2>
+ <div class="seg"><button id="s0">Free</button><button id="s1">Snap to 1 mm</button></div>
+ <h2>Start over</h2>
+ <button id="clear" style="width:100%">Clear the mat</button>
+ </div>
+ <button id="done" style="width:100%;margin-top:16px;background:var(--ink);color:var(--card)">Close</button>
+</div></dialog>
+
+<dialog id="card" aria-label="Check with a bank card"><div>
+ <div id="cardbox"></div>
+ <div id="cardtxt"><p><b>Lay a bank card upright on the screen.</b> Its short side should fill the lime strip exactly.</p>
+ <input id="trim" type="range" min="0.8" max="1.25" step="0.001" aria-label="Strip width">
+ <div class="row"><button id="tm">−</button><button id="tp">+</button><button id="tok" class="go" style="flex:none">It fits</button></div></div>
+</div></dialog>
+
+<dialog id="proj" aria-labelledby="pt"><div>
+ <div id="bar"></div>
+ <form id="pform"><h1 id="pt">Measure the lime bar</h1>
+ <p>Hold a tape measure to the screen or wall and type the bar’s full length. Square up the projector first, and go full screen before you measure.</p>
+ <label for="plen" class="small">Bar length</label>
+ <div class="row"><input id="plen" inputmode="decimal" autocomplete="off" placeholder="e.g. 182.5"><select id="pu" aria-label="Unit"><option value="10">cm</option><option value="1000">m</option><option value="25.4">in</option></select></div>
+ <p class="small" id="pmsg" role="status" style="margin-top:6px"></p>
+ <div class="row"><button type="button" id="full">Full screen</button><button type="button" id="pno">Cancel</button><button class="go">Set size</button></div></form>
+</div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), C=$('c'), g=C.getContext('2d');
+/* name | pixels across | ppi | Android model codes.  Width in mm = px / ppi * 25.4 */
+const PHONES=`Galaxy S26 Ultra|1440|498|SM-S948
+Galaxy S26+|1440|516|SM-S947
+Galaxy S26|1080|411|SM-S942
+Galaxy S25 Ultra|1440|498|SM-S938
+Galaxy S25 Edge|1440|513|SM-S937
+Galaxy S25+|1440|513|SM-S936
+Galaxy S25|1080|416|SM-S931
+Galaxy S25 FE|1080|385|SM-S731
+Galaxy S24 Ultra|1440|505|SM-S928
+Galaxy S24+|1440|513|SM-S926
+Galaxy S24|1080|416|SM-S921
+Galaxy S24 FE|1080|385|SM-S721
+Galaxy S23 Ultra|1440|500|SM-S918
+Galaxy S23+|1080|390|SM-S916
+Galaxy S23|1080|422|SM-S911
+Galaxy S23 FE|1080|403|SM-S711
+Galaxy S22 Ultra|1440|500|SM-S908
+Galaxy S22+|1080|390|SM-S906
+Galaxy S22|1080|422|SM-S901
+Galaxy S21 Ultra|1440|515|SM-G998
+Galaxy S21+|1080|394|SM-G996
+Galaxy S21|1080|421|SM-G991
+Galaxy S21 FE|1080|411|SM-G990
+Galaxy Z Fold7 (open)|1968|367|
+Galaxy Z Flip7|1080|397|SM-F766
+Galaxy A56|1080|385|SM-A566
+Pixel 11 Pro|1280|495|Pixel 11 Pro
+Pixel 11|1080|422|Pixel 11
+Pixel 11 Pro Fold (closed)|1080|399|
+Pixel 11 Pro Fold (open)|2076|372|
+Pixel 10 Pro XL|1344|486|Pixel 10 Pro XL
+Pixel 10 Pro|1280|495|Pixel 10 Pro
+Pixel 10|1080|422|Pixel 10
+Pixel 9 Pro XL|1344|486|Pixel 9 Pro XL
+Pixel 9 Pro|1280|495|Pixel 9 Pro
+Pixel 9|1080|422|Pixel 9
+Pixel 9 Pro Fold (closed)|1080|422|
+Pixel 9 Pro Fold (open)|2076|373|
+Pixel 8 Pro|1344|489|Pixel 8 Pro
+Pixel 8|1080|428|Pixel 8
+Pixel 7 Pro|1440|512|Pixel 7 Pro
+Pixel 7|1080|416|Pixel 7
+Pixel 7a|1080|429|Pixel 7a
+Pixel 6 Pro|1440|512|Pixel 6 Pro
+Pixel 6|1080|411|Pixel 6
+Pixel 6a|1080|429|Pixel 6a
+Pixel 5a|1080|415|Pixel 5a
+Pixel 5|1080|432|Pixel 5
+iPhone 18 Pro Max|1320|460|
+iPhone 18 Pro|1206|460|
+iPhone Duo (closed)|1398|460|
+iPhone Duo (open)|1878|430|
+iPhone 17 Pro Max|1320|460|
+iPhone 17 Pro|1206|460|
+iPhone 17|1206|460|
+iPhone 17e|1170|460|
+iPhone Air|1260|460|
+iPhone 16 Pro Max|1320|460|
+iPhone 16 Pro|1206|460|
+iPhone 16 Plus|1290|460|
+iPhone 16|1179|460|
+iPhone 16e|1170|460|
+iPhone 15 Pro Max|1290|460|
+iPhone 15 Plus|1290|460|
+iPhone 15 Pro|1179|460|
+iPhone 15|1179|460|
+iPhone 14 Pro Max|1290|460|
+iPhone 14 Plus|1284|458|
+iPhone 14 Pro|1179|460|
+iPhone 14|1170|460|
+iPhone 13 Pro Max|1284|458|
+iPhone 13, 13 Pro|1170|460|
+iPhone 13 mini|1080|476|
+iPhone 12 Pro Max|1284|458|
+iPhone 12, 12 Pro|1170|460|
+iPhone 12 mini|1080|476|
+iPhone 11 Pro Max, XS Max|1242|458|
+iPhone 11 Pro, XS, X|1125|458|
+iPhone 11, XR|828|326|
+iPhone 8 Plus, 7 Plus, 6s Plus|1080|401|
+iPhone SE (2nd, 3rd), 8, 7, 6s|750|326|`.split('\n').map(l=>{const [n,w,p,m]=l.split('|');return{n,mm:w/p*25.4,m}});
+/* iPhones don't tell a page their model, but the screen size in points narrows it to one width */
+const POINTS={'440x956':'iPhone 17 Pro Max','402x874':'iPhone 17','420x912':'iPhone Air','430x932':'iPhone 16 Plus','393x852':'iPhone 16','390x844':'iPhone 14','428x926':'iPhone 14 Plus','414x896@3':'iPhone 11 Pro Max, XS Max','414x896@2':'iPhone 11, XR','414x736':'iPhone 8 Plus, 7 Plus, 6s Plus','375x667':'iPhone SE (2nd, 3rd), 8, 7, 6s'};
+const MATS={green:{t:'Green',bg:'#0b5345',l:'255,255,255',ink:'#fff',sel:'#d9ff00'},black:{t:'Black',bg:'#111',l:'255,255,255',ink:'#fff',sel:'#d9ff00'},white:{t:'White',bg:'#fff',l:'0,0,0',ink:'#000',sel:'#000',halo:1},
+ /* Animaquina web IDE. lines: [1 mm, 5 mm, 1 cm, zero]. The IDE's own mat lines mark 10 and 50 cm; here they go down to 1 mm, so Paper's are a step darker. */
+ paper:{t:'Paper',bg:'#fff',l:'17,17,17',ink:'#111',sel:'#000',halo:1,lines:['#e6e8ea','#d2d5d8','#a9adb1','#000']},
+ ink:{t:'Ink',bg:'#29292c',l:'232,232,232',ink:'#e8e8e8',sel:'#d9ff00',lines:['#38373a','#4d4c4f','#8b8d8a','#d9ff00'],check:'rgba(255,255,255,.035)',dot:'#aeb0ad',tag:['#141417','#e8e8e8','#303037']}};
+const ICON={Ruler:'M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3',Line:'M5 19 19 5M3 17l4 4M17 3l4 4',Circle:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 10v4M10 12h4',Box:'M4 6h16v12H4z',Hex:'M7.5 4h9L21 12l-4.500 8h-9L3 12z',Angle:'M20 19H4L16 5M11 19a7 7 0 0 0-2.500-5.300',Draw:'M4 20l1-5L16 4l4 4L9 19z'};
+const SH=()=>Math.min(screen.width,screen.height), LO=()=>Math.max(screen.width,screen.height);
+const R1=v=>Math.round(v*10)/10, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]), copy=o=>JSON.parse(JSON.stringify(o));
+
+let S={mm:0,name:'',trim:1,unit:'mm',mat:'green',snap:false,view:[-4,-13],
+ items:[{t:'ruler',a:[5,8],b:[55,8]},{t:'circle',c:[20,46],r:12.5},{t:'box',c:[49,46],w:20,h:30}]};
+let sel=1,pen=false,act=0,hist=[],W=0,H=0,k=6.3,locked=false,dirty=false,wake=null;
+
+const KEY='measuring-mat-1';
+function start(d){
+ if(!d||!Array.isArray(d.items)){try{d=JSON.parse(localStorage.getItem(KEY))}catch{}}
+ if(d&&Array.isArray(d.items)){S={...S,...d};sel=-1}
+ if(!MATS[S.mat])S.mat='green';size();ui();
+ if(!S.mm)openSetup();
+}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+function save(){clearTimeout(save.t);save.t=setTimeout(store,200)}
+addEventListener('pagehide',store);document.addEventListener('visibilitychange',()=>document.hidden&&store());
+/* CSS pixels per real millimetre. Screen width in CSS px / real width, so display-size settings cancel out. */
+function scale(){k=(S.mm?SH()/S.mm:160/25.4)*S.trim}
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;C.width=Math.round(W*d);C.height=Math.round(H*d);scale();paint()}
+function paint(){if(!dirty){dirty=true;requestAnimationFrame(draw)}}
+function mark(){hist.push(JSON.stringify(S.items));if(hist.length>60)hist.shift();$('undo').disabled=false}
+
+/* ---------- units ---------- */
+const PER={mm:1,cm:10,in:25.4,m:1000}, DEC={mm:1,cm:2,in:3,m:3};
+const num=mm=>(mm/PER[S.unit]).toFixed(DEC[S.unit]), txt=mm=>num(mm)+' '+S.unit;
+/* On a big screen 1 mm can be less than a pixel, so grid, ruler and new shapes grow in round steps.
+   cm: times 1, 2, 5, 10...   inches: [inches per numbered line, parts] */
+const Q=()=>[1,2,5,10,20,50,100,200,500].find(q=>q*k>=3)||1000;
+const INCH=()=>[[1,16],[2,8],[6,12],[12,12],[60,10],[120,10]].find(([n,p])=>n*25.4/p*k>=3)||[600,10];
+const major=()=>S.unit==='in'?INCH()[0]*25.4:10*Q(), minor=()=>S.unit==='in'?major()/INCH()[1]:Q();
+const numeral=n=>n*(S.unit==='in'?INCH()[0]:Q()), HOME=()=>[-24/k,-72/k];
+const snapv=v=>S.snap?Math.round(v/minor())*minor():S.unit==='in'?v:R1(v);
+
+/* ---------- shapes ---------- */
+const P=p=>[(p[0]-S.view[0])*k,(p[1]-S.view[1])*k], U=(x,y)=>[x/k+S.view[0],y/k+S.view[1]];
+const len=i=>D(i.a,i.b), pathLen=p=>p.reduce((s,q,n)=>n?s+D(q,p[n-1]):0,0);
+const ang=i=>{let d=Math.abs(Math.atan2(i.a[1]-i.v[1],i.a[0]-i.v[0])-Math.atan2(i.b[1]-i.v[1],i.b[0]-i.v[0]))*180/Math.PI;return d>180?360-d:d};
+const hexpts=i=>[0,1,2,3,4,5].map(n=>{const a=n*Math.PI/3,r=i.r/Math.cos(Math.PI/6);return[i.c[0]+r*Math.cos(a),i.c[1]+r*Math.sin(a)]});
+function setLen(i,v){const l=len(i)||1,f=v/l;i.b=[i.a[0]+(i.b[0]-i.a[0])*f,i.a[1]+(i.b[1]-i.a[1])*f]}
+function setAng(i,v){const s=Math.atan2(i.a[1]-i.v[1],i.a[0]-i.v[0]),e=Math.atan2(i.b[1]-i.v[1],i.b[0]-i.v[0]);let d=e-s;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;const t=s+(d<0?-1:1)*v*Math.PI/180,l=D(i.b,i.v);i.b=[i.v[0]+l*Math.cos(t),i.v[1]+l*Math.sin(t)]}
+function fields(i){switch(i.t){
+ case'circle':return[['Ø',()=>i.r*2,v=>i.r=v/2]];
+ case'hex':return[['AF',()=>i.r*2,v=>i.r=v/2]];
+ case'box':return[['W',()=>i.w,v=>i.w=v],['H',()=>i.h,v=>i.h=v]];
+ case'ruler':case'line':return[['L',()=>len(i),v=>setLen(i,v)]];
+ case'angle':return[['∠',()=>ang(i),v=>setAng(i,Math.min(179.9,v)),1]];
+ default:return[]}}
+function handles(i){const o=16/k,q=Math.SQRT1_2;switch(i.t){
+ case'circle':return[[i.c[0]+(i.r+o)*q,i.c[1]+(i.r+o)*q]];
+ case'hex':return[[i.c[0]+i.r/Math.cos(Math.PI/6)+o,i.c[1]]];
+ case'box':return[[i.c[0]+i.w/2+o*q,i.c[1]+i.h/2+o*q]];
+ case'ruler':case'line':{const l=len(i)||1,x=(i.b[0]-i.a[0])/l*o,y=(i.b[1]-i.a[1])/l*o;return[[i.a[0]-x,i.a[1]-y],[i.b[0]+x,i.b[1]+y]]}
+ case'angle':return[i.a,i.b];
+ default:return[]}}
+function straight(p,q){const a=Math.atan2(p[1]-q[1],p[0]-q[0]),s=Math.PI/4,n=Math.round(a/s)*s,l=D(p,q);return Math.abs(a-n)<.035?[q[0]+l*Math.cos(n),q[1]+l*Math.sin(n)]:p}
+function grab(i,n,o,dx,dy){const q=Math.SQRT1_2;switch(i.t){
+ case'circle':i.r=clamp(snapv((o.r+(dx+dy)*q)*2)/2,.25,5e4);break;
+ case'hex':i.r=clamp(snapv((o.r+dx*.866)*2)/2,.25,5e4);break;
+ case'box':i.w=clamp(snapv(o.w+dx),.5,1e5);i.h=clamp(snapv(o.h+dy),.5,1e5);i.c=[o.c[0]+(i.w-o.w)/2,o.c[1]+(i.h-o.h)/2];break;
+ case'ruler':case'line':{const e=n?'b':'a',f=n?'a':'b';let p=straight([o[e][0]+dx,o[e][1]+dy],o[f]);const l=Math.max(.5,snapv(D(p,o[f]))),d=D(p,o[f])||1;i[e]=[o[f][0]+(p[0]-o[f][0])*l/d,o[f][1]+(p[1]-o[f][1])*l/d];break}
+ case'angle':{const e=n?'b':'a';i[e]=straight([o[e][0]+dx,o[e][1]+dy],i.v)}}}
+const each=(i,f)=>{for(const n of['a','b','c','v'])if(i[n])i[n]=f(i[n]);if(i.p)i.p=i.p.map(f)};
+function segd(p,a,b){const l=D(a,b)**2||1e-9,t=clamp(((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/l,0,1);return D(p,[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])}
+/* 2 = on the outline, 1 = inside */
+function hit(i,p){const t=14/k;switch(i.t){
+ case'circle':case'hex':{const d=D(p,i.c);return Math.abs(d-i.r)<t?2:d<i.r?1:0}
+ case'box':{const x=Math.abs(p[0]-i.c[0])-i.w/2,y=Math.abs(p[1]-i.c[1])-i.h/2,m=Math.max(x,y);return m<t&&m>-t?2:m<0?1:0}
+ case'line':return segd(p,i.a,i.b)<t?2:0;
+ case'ruler':{const l=len(i)||1,u=[(i.b[0]-i.a[0])/l,(i.b[1]-i.a[1])/l],x=(p[0]-i.a[0])*u[0]+(p[1]-i.a[1])*u[1],y=-(p[0]-i.a[0])*u[1]+(p[1]-i.a[1])*u[0];return x>-1&&x<l+1&&y>-1&&y<14*Q()+1?2:0}
+ case'angle':return Math.min(segd(p,i.v,i.a),segd(p,i.v,i.b))<t?2:0;
+ case'pen':return i.p.some((q,n)=>n&&segd(p,q,i.p[n-1])<t)?2:0}return 0}
+function pick(p){for(const w of[2,1])for(let n=S.items.length-1;n>=0;n--)if(hit(S.items[n],p)===w)return n;return-1}
+function box(i){const q=i.t==='box'?[[i.c[0]-i.w/2,i.c[1]-i.h/2],[i.c[0]+i.w/2,i.c[1]+i.h/2]]:i.c?[[i.c[0]-i.r,i.c[1]-i.r],[i.c[0]+i.r,i.c[1]+i.r]]:i.p||[i.a,i.b,i.v||i.a],x=q.map(p=>p[0]),y=q.map(p=>p[1]);return[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]}
+const safe=()=>locked?[4,H]:[60,H-$('dock').offsetHeight];
+
+/* ---------- drawing ---------- */
+function draw(){
+ dirty=false;const d=devicePixelRatio||1,M=MATS[S.mat],[top,bot]=safe();
+ g.setTransform(d,0,0,d,0,0);g.fillStyle=M.bg;g.fillRect(0,0,W,H);
+ const px=v=>Math.round(v*d)/d, m=minor(), per=Math.round(major()/m), half=per/2;
+ const grid=(o,max,v)=>{for(let n=Math.ceil(o/m);(n*m-o)*k<=max;n++){const x=px((n*m-o)*k),j=((n%per)+per)%per;
+  g.fillStyle=M.lines?M.lines[n===0?3:j===0?2:j===half?1:0]:`rgba(${M.l},${n===0?.95:j===0?.5:j===half?.27:.11})`;const w=n===0?2:1/d*(j===0?Math.max(1,Math.round(d)):1);
+  v?g.fillRect(x-w/2,0,w,H):g.fillRect(0,x-w/2,W,w)}};
+ if(M.check){const J=major();g.fillStyle=M.check;for(let a=Math.floor(S.view[0]/J);(a*J-S.view[0])*k<W;a++)for(let b=Math.floor(S.view[1]/J);(b*J-S.view[1])*k<H;b++)if((a+b)&1)g.fillRect((a*J-S.view[0])*k,(b*J-S.view[1])*k,J*k,J*k)}
+ grid(S.view[0],W,1);grid(S.view[1],H,0);
+ if(M.dot){const J=major();g.fillStyle=M.dot;for(let a=Math.floor(S.view[0]/J);(a*J-S.view[0])*k<W+4;a++)for(let b=Math.floor(S.view[1]/J);(b*J-S.view[1])*k<H+4;b++){const x=px((a*J-S.view[0])*k),y=px((b*J-S.view[1])*k);g.fillRect(x-4,y-.75,8,1.5);g.fillRect(x-.75,y-4,1.5,8)}}
+ const z=P([0,0]);g.strokeStyle=`rgba(${M.l},.22)`;g.lineWidth=1;
+ for(const a of[30,45,60]){const r=a*Math.PI/180,L=5e3;g.beginPath();g.moveTo(...z);g.lineTo(z[0]+L*Math.cos(r),z[1]+L*Math.sin(r));g.stroke()}
+ /* numerals stay in sight while you pan */
+ g.font="700 12px 'Space Mono',monospace";g.textBaseline='middle';g.textAlign='center';
+ const J=major(),ly=clamp(z[1]-9,top+8,bot-10),lx=clamp(z[0]-11,11,W-12);
+ const numl=(n,x,y)=>{const s=String(n),w=g.measureText(s).width+4;g.fillStyle=M.bg;g.fillRect(x-w/2,y-7,w,14);g.fillStyle=`rgba(${M.l},.85)`;g.fillText(s,x,y+.5)};
+ for(let n=Math.ceil(S.view[0]/J);(n*J-S.view[0])*k<W;n++)numl(numeral(n),(n*J-S.view[0])*k,ly);
+ for(let n=Math.ceil(S.view[1]/J);(n*J-S.view[1])*k<H;n++){const y=(n*J-S.view[1])*k;if(Math.abs(y-ly)>16)numl(numeral(n),lx,y)}
+ S.items.forEach((i,n)=>n!==sel&&shape(i,0,M));if(S.items[sel])shape(S.items[sel],1,M);
+ $('back').hidden=locked||!S.items.length||S.items.some(i=>{const b=box(i),p=P([b[0],b[1]]),q=P([b[2],b[3]]);return q[0]>0&&p[0]<W&&q[1]>top&&p[1]<bot});
+}
+function stroke(s,M,w){if(s&&M.halo){g.strokeStyle='#d9ff00';g.lineWidth=w+6;g.stroke()}g.strokeStyle=s?M.sel:M.ink;g.lineWidth=w;g.stroke()}
+function tag(s,x,y,on){g.font="700 15px 'Space Mono',monospace";g.textAlign='center';g.textBaseline='middle';const w=g.measureText(s).width+12,[t,b]=safe(),K=MATS[S.mat].tag||['#fff','#000','#000'];
+ if(x<-w||x>W+w||y<t-60||y>b+60)return;x=clamp(x,w/2+3,W-w/2-3);y=clamp(y,t+13,b-15);
+ g.fillStyle=on?'#d9ff00':K[0];g.strokeStyle=on?'#000':K[2];g.lineWidth=2;g.fillRect(x-w/2,y-12,w,24);g.strokeRect(x-w/2,y-12,w,24);g.fillStyle=on?'#000':K[1];g.fillText(s,x,y+1)}
+function cross(c){g.beginPath();g.moveTo(c[0]-7,c[1]);g.lineTo(c[0]+7,c[1]);g.moveTo(c[0],c[1]-7);g.lineTo(c[0],c[1]+7)}
+function shape(i,s,M){const w=s?2:1.5;g.lineJoin='round';g.lineCap='butt';
+ if(i.t==='circle'){const c=P(i.c),r=i.r*k;
+  if(i.rings){const st=S.unit==='in'?major()/8:5*Q();for(let q=st;q<i.r-.1;q+=st){g.beginPath();g.arc(...c,q*k,0,7);g.globalAlpha=.6;g.strokeStyle=s?M.sel:M.ink;g.lineWidth=1;g.stroke();g.globalAlpha=1}}
+  g.beginPath();g.arc(...c,r,0,7);stroke(s,M,w);cross(c);stroke(0,M,1);tag('Ø '+txt(i.r*2),c[0],c[1]+r+20,s)}
+ else if(i.t==='hex'){const c=P(i.c),p=hexpts(i).map(P);g.beginPath();p.forEach(q=>g.lineTo(...q));g.closePath();stroke(s,M,w);cross(c);stroke(0,M,1);tag('⬡ '+txt(i.r*2),c[0],c[1]+i.r*k+20,s)}
+ else if(i.t==='box'){const c=P(i.c),a=i.w*k,b=i.h*k;g.beginPath();g.rect(c[0]-a/2,c[1]-b/2,a,b);stroke(s,M,w);cross(c);stroke(0,M,1);tag(num(i.w)+' × '+txt(i.h),c[0],c[1]+b/2+20,s)}
+ else if(i.t==='line'){const a=P(i.a),b=P(i.b),l=D(a,b)||1,x=-(b[1]-a[1])/l,y=(b[0]-a[0])/l,o=x<0||(!x&&y<0)?-1:1;g.beginPath();g.moveTo(...a);g.lineTo(...b);for(const p of[a,b]){g.moveTo(p[0]-x*9,p[1]-y*9);g.lineTo(p[0]+x*9,p[1]+y*9)}stroke(s,M,w);tag(txt(len(i)),(a[0]+b[0])/2+x*o*(20+Math.abs(x)*32),(a[1]+b[1])/2+y*o*22,s)}
+ else if(i.t==='angle'){const v=P(i.v),a=P(i.a),b=P(i.b);g.beginPath();g.moveTo(...a);g.lineTo(...v);g.lineTo(...b);stroke(s,M,w);
+  const s1=Math.atan2(a[1]-v[1],a[0]-v[0]);let dd=Math.atan2(b[1]-v[1],b[0]-v[0])-s1;while(dd>Math.PI)dd-=2*Math.PI;while(dd<-Math.PI)dd+=2*Math.PI;g.beginPath();g.arc(...v,34,s1,s1+dd,dd<0);stroke(s,M,w);tag(ang(i).toFixed(1)+'°',v[0]+Math.cos(s1+dd/2)*72,v[1]+Math.sin(s1+dd/2)*60,s)}
+ else if(i.t==='pen'){const p=i.p.map(P);g.beginPath();g.lineCap='round';g.moveTo(...p[0]);for(let n=1;n<p.length-1;n++)g.quadraticCurveTo(...p[n],(p[n][0]+p[n+1][0])/2,(p[n][1]+p[n+1][1])/2);g.lineTo(...p[p.length-1]);stroke(s,M,s?3:2.5);if(s){const b=box(i),q=P([(b[0]+b[2])/2,b[3]]);tag(txt(pathLen(i.p))+' long',q[0],q[1]+20,1)}}
+ else if(i.t==='ruler'){const a=P(i.a),L=len(i),hh=14*Q()*k;g.save();g.translate(...a);g.rotate(Math.atan2(i.b[1]-i.a[1],i.b[0]-i.a[0]));
+  g.fillStyle=s?'#d9ff00':'#fff';g.fillRect(0,0,L*k,hh);g.strokeStyle='#000';g.lineWidth=M.halo?2:1;g.strokeRect(0,0,L*k,hh);
+  const m=minor(),per=Math.round(major()/m);g.fillStyle='#000';g.font="700 13px 'Space Mono',monospace";g.textAlign='center';g.textBaseline='alphabetic';
+  for(let n=0;n*m<=L+.01;n++){const x=n*m*k,j=n%per,t=(j===0?5:j===per/2?3.7:2.4)*k*Q();g.fillRect(x-.5,0,1,t);if(j===0&&n&&x<L*k-5)g.fillText(numeral(n/per),x,t+13)}
+  g.textAlign='right';g.textBaseline='bottom';g.font="700 14px 'Space Mono',monospace";if(L*k>76)g.fillText(txt(L),L*k-5,hh-2);g.restore()}
+ if(s&&!locked)for(const q of handles(i)){const c=P(q);g.beginPath();g.arc(...c,10,0,7);g.fillStyle='#fff';g.fill();g.strokeStyle='#000';g.lineWidth=3;g.stroke();g.beginPath();g.arc(...c,3,0,7);g.fillStyle='#000';g.fill()}
+}
+
+/* ---------- touch ---------- */
+const pts=new Map();let G=null;
+const two=()=>{const[a,b]=[...pts.values()];return{m:[(a[0]+b[0])/2,(a[1]+b[1])/2],d:D(a,b)||1,r:Math.atan2(b[1]-a[1],b[0]-a[0])}};
+C.addEventListener('pointerdown',e=>{
+ if(e.button)return;try{C.setPointerCapture(e.pointerId)}catch{}document.activeElement?.blur?.();
+ pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pts.size===2){
+  if(G?.type==='pen'){S.items.pop();hist.pop()}
+  const i=!pen&&S.items[sel];G={type:i?'pinch':'pan2',...two(),o:i&&copy(i),v:[...S.view],moved:G?.moved&&G.type!=='pan'};return paint()}
+ if(pts.size>2)return;
+ const p=U(e.clientX,e.clientY),b={s:[e.clientX,e.clientY],v:[...S.view]};
+ if(pen){mark();S.items.push({t:'pen',p:[p]});sel=-1;G={...b,type:'pen'};return}
+ const i=S.items[sel];
+ if(i){const q=handles(i).map(h=>D(P(h),b.s)),n=q.indexOf(Math.min(...q));if(q[n]<28){G={...b,type:'handle',n,o:copy(i)};return}}
+ const n=i&&hit(i,p)?sel:pick(p);
+ if(n>=0){if(n!==sel){sel=n;act=0;insp()}G={...b,type:'move',o:copy(S.items[n])};paint()}else G={...b,type:'pan'};
+});
+C.addEventListener('pointermove',e=>{
+ if(!pts.has(e.pointerId)||!G)return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(G.type==='pinch'||G.type==='pan2'){if(pts.size<2)return;const t=two(),dx=(t.m[0]-G.m[0])/k,dy=(t.m[1]-G.m[1])/k;
+  if(G.type==='pan2')S.view=[G.v[0]-dx,G.v[1]-dy];
+  else{if(!G.moved){if(Math.abs(t.d-G.d)<5&&D(t.m,G.m)<5&&Math.abs(t.r-G.r)<.06)return;mark();G.moved=1}
+   const i=copy(G.o),f=t.d/G.d;
+   if(i.t==='circle'||i.t==='hex')i.r=clamp(snapv(G.o.r*2*f)/2,.25,5e4);
+   else if(i.t==='box'){i.w=clamp(snapv(i.w*f),.5,1e5);i.h=clamp(snapv(i.h*f),.5,1e5)}
+   else{const b=box(i),c=[(b[0]+b[2])/2,(b[1]+b[3])/2],r=t.r-G.r,co=Math.cos(r),si=Math.sin(r);each(i,p=>[c[0]+(p[0]-c[0])*co-(p[1]-c[1])*si,c[1]+(p[0]-c[0])*si+(p[1]-c[1])*co])}
+   each(i,p=>[p[0]+dx,p[1]+dy]);S.items[sel]=i;vals()}
+  return paint()}
+ const dx=(e.clientX-G.s[0])/k,dy=(e.clientY-G.s[1])/k;
+ if(G.type==='pen'){const p=S.items.at(-1).p;for(const q of e.getCoalescedEvents?.()||[e]){const u=U(q.clientX,q.clientY);if(D(u,p.at(-1))>.25)p.push([+u[0].toFixed(2),+u[1].toFixed(2)])}return paint()}
+ if(!G.moved){if(Math.hypot(dx,dy)*k<4)return;G.moved=1;if(G.type!=='pan')mark()}
+ if(G.type==='pan')S.view=[G.v[0]-dx,G.v[1]-dy];
+ else{const i=S.items[sel];if(!i)return;
+  if(G.type==='handle')grab(i,G.n,G.o,dx,dy);
+  else{const sx=S.snap?Math.round(dx/minor())*minor():dx,sy=S.snap?Math.round(dy/minor())*minor():dy,o=copy(G.o);each(o,p=>[p[0]+sx,p[1]+sy]);S.items[sel]=o}
+  vals()}
+ paint()});
+const up=e=>{if(!pts.delete(e.pointerId)||!G)return;
+ if(G.type==='pen'){const i=S.items.at(-1);if(i.p.length<2){S.items.pop();hist.pop();$('undo').disabled=!hist.length}}
+ else if(G.type==='pan'&&!G.moved&&sel>=0){sel=-1;insp()}
+ G=null;save();paint()};
+C.addEventListener('pointerup',up);C.addEventListener('pointercancel',up);
+C.addEventListener('wheel',e=>{e.preventDefault();S.view=[S.view[0]+e.deltaX/k,S.view[1]+e.deltaY/k];save();paint()},{passive:false});
+for(const t of['gesturestart','contextmenu'])document.addEventListener(t,e=>e.target.tagName!=='INPUT'&&e.preventDefault());
+
+/* ---------- controls ---------- */
+const NAMES={circle:'circle',hex:'hexagon',box:'box',ruler:'ruler',line:'line',angle:'angle',pen:'drawing'};
+function ui(){$('phone').textContent=S.mm?S.name:'Choose phone';$('phone').className=S.mm?'':'bad';$('unit').textContent=S.unit;$('undo').disabled=!hist.length;
+ $('tools').querySelectorAll('button').forEach(b=>b.dataset.t==='Draw'&&b.setAttribute('aria-pressed',pen));
+ $('mats').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mat));
+ $('s0').setAttribute('aria-pressed',!S.snap);$('s1').setAttribute('aria-pressed',S.snap);$('s1').textContent='Snap to '+(S.unit==='in'?{16:'1/16 in',4:'1/4 in',2:'1/2 in'}[Math.round(25.4/minor())]||+(minor()/25.4).toFixed(2)+' in':minor()<10?minor()+' mm':minor()/10+' cm');
+ if(!MATS[S.mat])S.mat='green';document.documentElement.dataset.mat=S.mat;document.documentElement.style.setProperty('--page',MATS[S.mat].bg);insp();save();paint()}
+$('tools').innerHTML=Object.keys(ICON).map(t=>`<button data-t="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[t]}"/></svg>${t}</button>`).join('');
+$('tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t;
+ if(t==='Draw'){pen=!pen;sel=-1;return ui()}
+ pen=false;mark();const q=Q(),c=room(...{Ruler:[50,14],Line:[30,12],Circle:[20,20],Box:[30,20],Hex:[12,10],Angle:[30,22]}[t].map(v=>v*q)),[x,y]=c;
+ S.items.push({Ruler:{t:'ruler',a:[x-25*q,y-7*q],b:[x+25*q,y-7*q]},Line:{t:'line',a:[x-15*q,y],b:[x+15*q,y]},Circle:{t:'circle',c,r:10*q},Box:{t:'box',c,w:30*q,h:20*q},Hex:{t:'hex',c,r:5*q},Angle:{t:'angle',v:[x-15*q,y+10*q],a:[x+15*q,y+10*q],b:[x+6.2132*q,y-11.2132*q]}}[t]);
+ sel=S.items.length-1;act=0;ui()};
+/* centre of the first clear spot on screen for a w x h mm shape, else near the middle */
+function room(w,h){const t=60,z=H-136,a=U(0,t+22),b=U(W,z),tagh=34/k,o=S.items.map(i=>{const q=box(i);return i.t==='ruler'?[q[0],q[1],q[2],q[3]+15*Q()]:[q[0],q[1],q[2],q[3]+tagh]});
+ for(let y=Math.ceil(a[1]+h/2+1);y+h/2+tagh<b[1];y+=2*Q())for(let x=Math.ceil(a[0]+w/2+4);x+w/2+3<b[0];x+=2*Q())
+  if(!o.some(q=>x-w/2-2<q[2]&&x+w/2+2>q[0]&&y-h/2-2<q[3]&&y+h/2+tagh>q[1]))return[x,y];
+ const n=(S.items.length%4)*3;return[Math.round((a[0]+b[0])/2),Math.round(a[1]+(b[1]-a[1])*.4)+n]}
+const TRASH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+function insp(){const n=$('insp'),i=S.items[sel];n.hidden=!i&&!pen;
+ if(pen){n.innerHTML='<p>One finger draws, two fingers pan.</p><button id="pd" class="go">Done</button>';$('pd').onclick=()=>{pen=false;ui()};return paint()}
+ if(!i)return paint();
+ const f=fields(i);act=Math.min(act,Math.max(0,f.length-1));
+ n.innerHTML=f.length?`<button id="dn" aria-label="Smaller">−</button><div id="fields">${f.map((q,j)=>`<div class="f"><button data-j="${j}" aria-label="Adjust ${q[0]}">${q[0]}</button><input id="v${j}" inputmode="decimal" aria-label="${NAMES[i.t]} ${q[0]}"></div>`).join('')}</div><button id="upb" aria-label="Larger">+</button>${i.t==='circle'?`<button id="rg" aria-pressed="${!!i.rings}" aria-label="Show inner rings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></button>`:''}<button id="del" aria-label="Delete">${TRASH}</button>`
+  :`<p>Drawing, ${txt(pathLen(i.p))} long</p><button id="del" aria-label="Delete">${TRASH}</button>`;
+ $('del').onclick=()=>{mark();S.items.splice(sel,1);sel=-1;ui()};
+ if($('rg'))$('rg').onclick=()=>{mark();i.rings=!S.items[sel].rings;S.items[sel].rings=i.rings;ui()};
+ n.querySelectorAll('.f button').forEach(b=>b.onclick=()=>{act=+b.dataset.j;vals()});
+ f.forEach((q,j)=>{const e=$('v'+j);e.onfocus=()=>{act=j;vals();e.select()};e.onkeydown=v=>v.key==='Enter'&&e.blur();
+  e.onchange=()=>{const v=parseFloat(e.value.replace(',','.')),F=S.items[sel]&&fields(S.items[sel])[j];if(F&&v>0&&v*(F[3]?1:PER[S.unit])<=1e5){mark();F[2](F[3]?v:v*PER[S.unit]);save()}vals(1);paint()}});
+ if(f.length){hold($('dn'),-1);hold($('upb'),1)}vals();paint()}
+function vals(force){const i=S.items[sel];if(!i)return;fields(i).forEach((q,j)=>{const e=$('v'+j);if(!e)return;if(force||document.activeElement!==e)e.value=q[3]?q[1]().toFixed(1)+'°':num(q[1]());e.parentNode.classList.toggle('on',j===act)})}
+function step(s){const i=S.items[sel],q=i&&fields(i)[act];if(!q)return;const st=q[3]?(S.snap?1:.1):S.snap?minor():S.unit==='in'?25.4/200*Q():.1*Q();const v=Math.round(q[1]()/st+s)*st;if(v>=.5)q[2](v);vals(1);paint()}
+function hold(b,s){let t;const end=()=>{clearTimeout(t);save()};
+ b.onpointerdown=e=>{e.preventDefault();mark();step(s);let w=70;const go=()=>{step(s);t=setTimeout(go,w=Math.max(22,w*.97))};clearTimeout(t);t=setTimeout(go,380)};
+ b.onpointerup=b.onpointerleave=b.onpointercancel=end;b.onclick=e=>{if(!e.detail){mark();step(s);save()}}}
+$('undo').onclick=()=>{if(!hist.length)return;S.items=JSON.parse(hist.pop());sel=-1;ui()};
+$('unit').onclick=()=>{S.unit={mm:'cm',cm:Q()>4?'m':'in',m:'in',in:'mm'}[S.unit];ui()};
+$('back').onclick=()=>{const b=box(S.items.at(-1)),[t,z]=safe();S.view=[(b[0]+b[2])/2-W/2/k,(b[1]+b[3])/2-(t+z)/2/k];save();paint()};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||document.querySelector('dialog[open]')||locked)return;
+ if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('undo').click()}
+ else if(/^(Delete|Backspace)$/.test(e.key))$('del')?.click();else if(e.key==='Escape'){sel=-1;pen=false;ui()}
+ else if(e.key.startsWith('Arrow')&&S.items[sel]){e.preventDefault();mark();const q={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];each(S.items[sel],p=>[p[0]+q[0],p[1]+q[1]]);save();paint()}});
+
+/* lock: metal objects can register as fingers */
+function setLock(v){locked=v;$('lockui').hidden=!v;$('top').hidden=$('dock').hidden=v;if(v)$('unlock').focus();paint();
+ if(v)navigator.wakeLock?.request('screen').then(w=>locked?wake=w:w.release()).catch(()=>{});else{wake?.release?.();wake=null}}
+$('lock').onclick=()=>{pen=false;insp();setLock(true)};
+{let t;const b=$('unlock'),off=()=>{clearTimeout(t);b.classList.remove('hold')};
+ b.onpointerdown=()=>{b.classList.add('hold');t=setTimeout(()=>{off();setLock(false)},700)};b.onpointerup=b.onpointerleave=b.onpointercancel=off;b.onkeydown=e=>e.key==='Enter'&&!e.repeat&&setLock(false)}
+
+/* ---------- phone ---------- */
+let guess=null;
+async function detect(){
+ let m='';try{m=(await navigator.userAgentData.getHighEntropyValues(['model'])).model||''}catch{}
+ const s=(m+' | '+navigator.userAgent).toLowerCase();
+ const c=PHONES.filter(p=>p.m&&new RegExp('(^|[^a-z0-9])'+p.m.toLowerCase()+(p.m.startsWith('SM')?'':'(?![a-z0-9]| pro| xl| fold)')).test(s)).sort((a,b)=>b.m.length-a.m.length)[0];
+ if(c)return{p:c,t:'This looks like a '+c.n+'. Use it'};
+ if(/iphone/.test(s)){const q=SH()+'x'+LO(),n=POINTS[q]||POINTS[q+'@'+Math.round(devicePixelRatio)],p=PHONES.find(p=>p.n===n);if(p)return{p:{n:'iPhone '+(p.mm).toFixed(0)+' mm',mm:p.mm},t:'Use this iPhone’s screen size'}}
+ return null}
+function list(){const q=$('q').value.toLowerCase().trim().split(/\s+/).filter(Boolean),r=PHONES.filter(p=>q.every(w=>p.n.toLowerCase().includes(w)));
+ $('list').replaceChildren(...r.map(p=>{const b=document.createElement('button'),s=document.createElement('span');b.textContent=p.n;s.textContent=p.mm.toFixed(1)+' mm wide';b.append(s);b.setAttribute('aria-pressed',p.n===S.name);b.onclick=()=>use(p);return b}));
+ if(!r.length){const p=document.createElement('p');p.textContent='No match. Type the screen size below instead.';$('list').append(p)}}
+function use(p){S.mm=p.mm;S.name=p.n;S.trim=1;$('setup').close();scale();ui()}
+async function openSetup(){$('q').value='';$('more').hidden=!S.mm;$('tocard').hidden=$('tocard').previousElementSibling.hidden=S.name==='Measured screen';$('done').textContent=S.mm?'Close':'Skip for now';list();$('setup').showModal();$('st').tabIndex=-1;$('st').focus();$('setup').scrollTop=0;
+ guess=await detect();$('guess').hidden=!guess||!!S.mm;if(guess)$('useguess').textContent=guess.t}
+$('phone').onclick=openSetup;$('q').oninput=list;$('useguess').onclick=()=>use(guess.p);$('done').onclick=()=>$('setup').close();
+$('usediag').onclick=()=>{const v=parseFloat($('diag').value.replace(',','.'));if(!(v>=3&&v<=40)){$('diagmsg').textContent='Enter the diagonal in inches, for example 6.7.';return}use({n:v+' in screen',mm:v*25.4*SH()/Math.hypot(SH(),LO())})};
+$('mats').innerHTML=Object.keys(MATS).map(m=>`<button data-m="${m}">${MATS[m].t}</button>`).join('');
+$('mats').onclick=e=>{const m=e.target.dataset.m;if(m){S.mat=m;ui()}};
+$('s0').onclick=()=>{S.snap=false;ui()};$('s1').onclick=()=>{S.snap=true;ui()};
+$('clear').onclick=()=>{mark();S.items=[];sel=-1;S.view=HOME();$('setup').close();ui()};
+/* any screen or projector: draw a bar, the person measures it, and that gives the scale */
+$('toproj').onclick=()=>{$('setup').close();$('pmsg').textContent='';$('plen').value='';$('pu').value=S.unit==='in'?'25.4':'10';$('proj').showModal();$('plen').focus()};
+$('pno').onclick=()=>$('proj').close();
+$('full').onclick=()=>{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.()||Promise.reject()).catch(()=>$('pmsg').textContent='This browser did not allow full screen. On a computer, try F11.')};
+$('pform').onsubmit=e=>{e.preventDefault();const v=parseFloat($('plen').value.replace(',','.'))*$('pu').value;
+ if(!(v>=20&&v<=1e5)){$('pmsg').textContent='Type the length you measured, between 2 cm and 100 m.';return}
+ const first=!S.mm;S.mm=SH()*v/$('bar').getBoundingClientRect().width;S.name='Measured screen';S.trim=1;scale();if(first){const q=Q();S.items.forEach(i=>{each(i,p=>[p[0]*q,p[1]*q]);for(const n of['r','w','h'])if(i[n])i[n]*=q})}S.view=HOME();sel=-1;$('proj').close();ui()};
+let was=1;const cardw=()=>{scale();$('cardbox').style.width=53.98*k+'px';$('trim').value=S.trim;paint()};
+$('tocard').onclick=()=>{was=S.trim;$('setup').close();$('card').showModal();cardw()};
+$('trim').oninput=()=>{S.trim=+$('trim').value;cardw()};
+const nud=s=>{S.trim=clamp(+(S.trim+s*.002).toFixed(4),.8,1.25);cardw()};$('tm').onclick=()=>nud(-1);$('tp').onclick=()=>nud(1);
+$('tok').onclick=()=>{$('card').close();ui()};$('card').addEventListener('cancel',()=>{S.trim=was;scale();ui()});
+
+new ResizeObserver(size).observe(document.documentElement);new ResizeObserver(paint).observe($('dock'));
+document.fonts?.ready.then(paint);for(const f of["700 15px 'Space Mono'"])document.fonts?.load(f).then(paint).catch(()=>{});
+start();
+}
+</script></body></html>
