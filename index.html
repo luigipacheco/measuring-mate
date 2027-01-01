@@ -5,7 +5,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon.svg">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,interactive-widget=resizes-content">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap">
 <style>
 /* --page is the mat's colour, set from MATS. The other tokens are the interface. */
@@ -413,8 +413,13 @@ function insp(){const n=$('insp'),i=S.items[sel];n.hidden=!i&&!pen;
  $('del').onclick=()=>{mark();S.items.splice(sel,1);sel=-1;ui()};
  if($('rg'))$('rg').onclick=()=>{mark();i.rings=!S.items[sel].rings;S.items[sel].rings=i.rings;ui()};
  n.querySelectorAll('.f button').forEach(b=>b.onclick=()=>{act=+b.dataset.j;vals()});
- f.forEach((q,j)=>{const e=$('v'+j);e.onfocus=()=>{act=j;vals();e.select()};e.onkeydown=v=>v.key==='Enter'&&e.blur();
-  e.onchange=()=>{const v=parseFloat(e.value.replace(',','.')),F=S.items[sel]&&fields(S.items[sel])[j];if(F&&v>0&&v*(F[3]?1:PER[S.unit])<=1e5){mark();F[2](F[3]?v:v*PER[S.unit]);save()}vals(1);paint()}});
+ /* an inline handler that returns false cancels the key, so these use braces and return nothing */
+ f.forEach((q,j)=>{const e=$('v'+j);let fresh=true;
+  e.onfocus=()=>{act=j;fresh=true;vals();e.select()};
+  e.onkeydown=v=>{if(v.key==='Enter')e.blur()};
+  e.oninput=()=>{const v=parseFloat(e.value.replace(',','.')),F=S.items[sel]&&fields(S.items[sel])[j],mm=F&&F[3]?v:v*PER[S.unit];
+   if(!F||!(mm>0&&mm<=1e5))return;if(fresh){mark();fresh=false}F[2](mm);save();paint()};
+  e.onblur=()=>{vals(1);paint()}});
  if(f.length){hold($('dn'),-1);hold($('upb'),1)}vals();paint()}
 function vals(force){const i=S.items[sel];if(!i)return;fields(i).forEach((q,j)=>{const e=$('v'+j);if(!e)return;if(force||document.activeElement!==e)e.value=q[3]?q[1]().toFixed(1)+'°':num(q[1]());e.parentNode.classList.toggle('on',j===act)})}
 function step(s){const i=S.items[sel],q=i&&fields(i)[act];if(!q)return;const st=q[3]?(S.snap?1:.1):S.snap?minor():S.unit==='in'?25.4/200*Q():.1*Q();const v=Math.round(q[1]()/st+s)*st;if(v>=.5)q[2](v);vals(1);paint()}
@@ -434,7 +439,7 @@ function setLock(v){locked=v;$('lockui').hidden=!v;$('top').hidden=$('dock').hid
  if(v)navigator.wakeLock?.request('screen').then(w=>locked?wake=w:w.release()).catch(()=>{});else{wake?.release?.();wake=null}}
 $('lock').onclick=()=>{pen=false;insp();setLock(true)};
 {let t;const b=$('unlock'),off=()=>{clearTimeout(t);b.classList.remove('hold')};
- b.onpointerdown=()=>{b.classList.add('hold');t=setTimeout(()=>{off();setLock(false)},700)};b.onpointerup=b.onpointerleave=b.onpointercancel=off;b.onkeydown=e=>e.key==='Enter'&&!e.repeat&&setLock(false)}
+ b.onpointerdown=()=>{b.classList.add('hold');t=setTimeout(()=>{off();setLock(false)},700)};b.onpointerup=b.onpointerleave=b.onpointercancel=off;b.onkeydown=e=>{if(e.key==='Enter'&&!e.repeat)setLock(false)}}
 
 /* ---------- phone ---------- */
 let guess=null;
@@ -452,6 +457,7 @@ function use(p){S.mm=p.mm;S.name=p.n;S.trim=1;$('setup').close();scale();ui()}
 async function openSetup(){$('q').value='';$('more').hidden=!S.mm;$('tocard').hidden=$('tocard').previousElementSibling.hidden=S.name==='Measured screen';$('done').textContent=S.mm?'Close':'Skip for now';list();$('setup').showModal();$('st').tabIndex=-1;$('st').focus();$('setup').scrollTop=0;
  guess=await detect();$('guess').hidden=!guess||!!S.mm;if(guess)$('useguess').textContent=guess.t}
 $('phone').onclick=openSetup;$('q').oninput=list;$('useguess').onclick=()=>use(guess.p);$('done').onclick=()=>$('setup').close();
+$('diag').onkeydown=e=>{if(e.key==='Enter')$('usediag').click()};
 $('usediag').onclick=()=>{const v=parseFloat($('diag').value.replace(',','.'));if(!(v>=3&&v<=40)){$('diagmsg').textContent='Enter the diagonal in inches, for example 6.7.';return}use({n:v+' in screen',mm:v*25.4*SH()/Math.hypot(SH(),LO())})};
 $('mats').innerHTML=Object.keys(MATS).map(m=>`<button data-m="${m}">${MATS[m].t}</button>`).join('');
 $('mats').onclick=e=>{const m=e.target.dataset.m;if(m){S.mat=m;ui()}};
